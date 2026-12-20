@@ -2,7 +2,7 @@ format: simintech-skill-compat/1
 # Совместимая тройка для проверки инструкций: навыки, библиотека и MCP.
 # CI выгружает эти же SHA и сверяет с ними сигнатуры, маршруты и ресурсы.
 revisions:
-  simintech_code: b84e2c6fb6a3499c2d7ab9724508d69de67eb0c7
+  simintech_code: 9c8bb804580b064e8f0c42d1fdb8cdc441745106
   simintech_mcp: 21957ec4c2b7b8faeb6d8b9741a453c1267a39f6
 
 required_resources:
