@@ -1,24 +1,38 @@
 name: simintech-simulation
-version: 0.1.0
-description: Запуск расчёта SimInTech и получение результата в файл.
+version: 0.2.0
+description: "Запуск расчёта SimInTech (живой COM simulate и офлайн CLI convert_project/run_project_file) и получение проверенного результата в файл."
 requires:
   mcp_tools:
+    - doctor
+    - status
     - create_project
+    - add_block
+    - connect
+    - set_block_param
     - set_calc_time
     - run
     - step
     - stop
     - get_time
     - get_signal
-    - set_signal
     - list_signals
     - read_output_file
+    - summarize_output_file
+    - simulate
+    - help_text
+    - convert_project
+    - run_project_file
+  # COM и запуск mmain.exe требуют Windows (или WSL-пути к поставке);
+  # разбор готового .xprt и чтение результата без запуска доступны и на Linux.
   platform: Windows
 source_of_truth:
   - https://github.com/producedbysavant/simintech-code/blob/main/simintech_api/core/simulation.py
   - https://github.com/producedbysavant/simintech-code/blob/main/simintech_api/utils/xprt_signals.py
   - https://github.com/producedbysavant/simintech-code/blob/main/docs/reference/com_api_inventory.md
   - https://github.com/producedbysavant/simintech-code/blob/main/REPORT.md
+  - https://github.com/producedbysavant/simintech-code/blob/main/automation/cli.md
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/cli_ops.py
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/execution/mode.py
 verified: true
 verified_note: >
   Проверено на SimInTech64 2026-09-15 через MCP по stdio: проект из шаблона
@@ -34,3 +48,10 @@ verified_note: >
   `run(to_time=…)` и `step` отказывают (`isError`) при нерастущем времени,
   шаг — из настроек расчёта (прежнее «+0.001 за шаг» снято), висячий
   «Порт входа» расчёт не останавливает (замеры 08.10.2026, 2.26.9.29).
+  Обновление P0 (docs/cli-first-p0): офлайн-путь convert_project и
+  run_project_file, проверка свежего выходного файла, строк и времени
+  подтверждены unit-тестами simintech-code и simintech-mcp и имитацией
+  headless-процесса (P03/P09 в имитации). Живые Windows-пробы P09 не
+  выполнялись; CLI-маршрут расчёта и пакетный .pak (P10) остаются
+  unverified. Прежние живые COM-замеры относятся к контуру simulate, а не к
+  CLI.

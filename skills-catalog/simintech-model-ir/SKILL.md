@@ -1,6 +1,6 @@
 ---
 name: simintech-model-ir
-description: "Use when the whole SimInTech model must be understood without reading XML: load_model, model_ref snapshots, manifest, exact graph queries, functional influence, semantic coverage, block contracts and build_and_verify(SystemSpec) verdicts. Covers coverage, unknown and partial semantics."
+description: "Use when the whole SimInTech model must be understood without reading XML: load_model, model_ref snapshots, file .xprt and convert_project for .prt, live path='' via SaveProjectXML, manifest, exact graph queries, functional influence, semantic coverage, block contracts and build_and_verify(SystemSpec) verdicts. Covers coverage, unknown and partial semantics."
 ---
 
 # Model IR: полная модель вне контекста
@@ -18,12 +18,14 @@ description: "Use when the whole SimInTech model must be understood without read
 ## Порядок
 
 ```
-doctor -> load_model -> get_model_manifest -> query_model
-       -> build_and_verify(spec=SystemSpec(...)) -> simulate
+doctor(connect=False) -> load_model -> get_model_manifest -> query_model
+                      -> build_and_verify(spec=SystemSpec(...)) -> simulate
 ```
 
 Краткое руководство сервера: `simintech://guides/model-ir`. Полные описания
-инструментов: `simintech://tools/<name>`.
+инструментов: `simintech://tools/<name>`. Режим исполнения и честные статусы
+маршрутов проверяйте пассивно через `doctor(connect=False)` и
+`simintech://capabilities` (машинно: `simintech://capabilities/json`).
 
 `build_and_verify` нужен, когда модель строится по спецификации. Для анализа
 уже открытого проекта достаточно цепочки `load_model -> manifest -> query_model`.
@@ -34,13 +36,25 @@ doctor -> load_model -> get_model_manifest -> query_model
 load_model(path="", sources=None, strict=False)
 ```
 
-- `path=""` читает текущий проект: `.xprt` снимается `SaveProjectXML` без
-  запуска расчёта. Проект должен быть открыт.
-- `path` указывает файл в каталоге результатов. Источник выбирается по
-  расширению: `.xprt`/`.xml`, `.txt` (`savemodeltofile`), `.topology`/`.tsv`.
+- `path=""` читает текущий проект живым COM-путём: `.xprt` снимается
+  `SaveProjectXML` без запуска расчёта. Проект должен быть открыт, режим
+  должен разрешать COM; это не файловый путь.
+- Для готового `.xprt` в каталоге результатов вызывайте
+  `load_model(path=...)`: файловый маршрут работает без COM и разрешён в
+  строгих режимах. Источник выбирается по расширению: `.xprt`/`.xml`,
+  `.txt` (`savemodeltofile`), `.topology`/`.tsv`.
+- `.prt` напрямую не разбирается. Сначала выполните `convert_project` в
+  явный разрешённый выходной путь: результат должен лежать вне исходного
+  дерева (запись в каталог исходника запрещена, а если `output_path` не
+  указан, файл создаётся в каталоге результатов `SIMINTECH_OUTPUT_DIR` с
+  расширением, противоположным исходному). Затем передайте полученный
+  `.xprt` в `load_model(path=...)`. `convert_project` идёт через CLI на
+  копии проекта; его результат независимо проверяется парсером, а
+  CLI-маршрут до живой Windows-пробы остаётся `unverified`.
 - `sources` для текущего проекта: `xprt` (по умолчанию), `model_text`,
   `topology`. `.xprt` первичен; текст и топология идут контуром, сдвигают
-  модельное время и служат сверкой.
+  модельное время и служат сверкой. Для файла источник выводится из
+  расширения; несовпадающий `sources` даёт отказ.
 - `strict=True` превращает расхождение источников в отказ, а не в запись
   `discrepancies`.
 
@@ -61,6 +75,41 @@ load_model(path="", sources=None, strict=False)
 
 Не сохраняйте `model_ref` в заметках между правками: он не переживёт изменение
 проекта.
+
+### model_hash и content_hash
+
+- `model_hash` совпадает со `structure_hash`: хеш канонической структуры
+  (контейнеры, объекты, классы, порты, провода, границы субмоделей и связи
+  памяти). Он отвечает на вопрос «та же ли структура», но не различает
+  смену значения или геометрии.
+- `content_hash` включает структуру и содержимое: свойства, скрипты и их
+  хеши, геометрию точек, портов и проводов, скрипты страниц. Правка
+  параметра или скрипта меняет `content_hash`, даже когда `model_hash`
+  остался прежним.
+- Записи `record_experiment` привязаны к обоим хешам: после изменения
+  `content_hash` прежняя запись к новому снимку не применяется. В
+  свидетельстве называйте оба хеша.
+- Устаревание: проектный снимок (`path=""`) живёт в поколении сессии и
+  устаревает после любой правки или смены проекта, а вытесненный снимок
+  становится неизвестной ссылкой. Файловый снимок (`path=...`) не привязан
+  к проекту, но не заменяет живое состояние проекта в памяти.
+
+### Рабочая ревизия и кэш файла
+
+Для файла, подтверждённого как рабочая ревизия (например, после
+`convert_project`), сервер хранит `origin_path`, `revision` и
+`content_hash`; `revision` объединяет хеш содержимого и манифест
+зависимостей. Если такой подтверждённый кэшированный снимок выбран,
+`load_model(path=...)` возвращает в `hints` согласование с рабочей
+ревизией (`revision`, `content_hash`) и явную пометку `live=unverified`.
+Для обычного чтения файла с диска такого согласования нет: не считайте
+предупреждение о ревизии/хеше признаком любого файлового снимка.
+
+При изменении или исчезновении исходного файла (`origin`) либо его
+зависимостей (sidecar-файлы, субмодели, конфигурация) кэш инвалидируется,
+и файл читается заново. Дисковое состояние (`WorkingRevision`, `status`,
+`doctor`) не равно живому проекту: оно показывает последнюю рабочую
+ревизию с `live=unverified`, пока COM не опрошен.
 
 ### Покрытие
 
@@ -253,18 +302,24 @@ build_and_verify(spec=SystemSpec(...), project_hint="model", end_time=None,
 
 - Живой приёмки на Windows в M3 не было: unit-набор и CI не заменяют прогон
   на SimInTech.
+- Живые Windows-пробы P01-P05/P09/P12 не выполнялись: P0-пути файлового
+  чтения `load_model(path=...)`, `convert_project` и кэша рабочей ревизии
+  подтверждены unit-тестами и имитацией headless-процесса. Живой COM-путь
+  `load_model(path="")`/`SaveProjectXML` и CLI-маршрут конвертации остаются
+  `unverified`.
 - Расчётные испытания assertions не реализованы; произвольный код не
   исполняется.
 - `topology` не содержит геометрии, ветвей, свойств и скриптов; это сверка, а
   не замена `.xprt`.
-- `.prt` не разбирается вручную; интроспекция только инструментами сервера.
+- `.prt` не разбирается вручную; для интроспекции сначала `convert_project`,
+  затем `load_model(path=...)`; интроспекция только инструментами сервера.
 
 ## Примеры
 
-### Анализ существующей модели
+### Анализ текущего проекта (живой COM)
 
 ```
-doctor
+doctor(connect=False)
 load_model()                         # model_ref, покрытие, расхождения
 get_model_manifest(model_ref)        # паспорт в бюджете
 query_model(model_ref, "find_objects", {"query": "ТПр"})
@@ -275,6 +330,21 @@ query_model(model_ref, "check_connections")
 
 После правки проекта или смены проекта повторите `load_model`: старый
 `model_ref` устарел.
+
+### Анализ файла без COM
+
+```
+doctor(connect=False)
+convert_project(project_path="<каталог работ>/model.prt",
+                output_path="<каталог результатов>/model.xprt")
+load_model(path="<каталог результатов>/model.xprt")
+get_model_manifest(model_ref)
+query_model(model_ref, "find_objects", {"query": "ТПр"})
+```
+
+Готовый `.xprt` в каталоге результатов загружается сразу через
+`load_model(path=...)`; для `.prt` сначала выполняется конвертация в
+разрешённый выходной путь вне исходного дерева.
 
 ### Сборка и проверка
 
@@ -320,6 +390,10 @@ query_model(one["model_ref"], "compare_models",
 - не помещать `known_absences` в `items` и не выдавать `observed` из
   `influence`;
 - не переиспользовать `model_ref` после правки проекта;
+- не путать `load_model(path=...)` (файл) с `load_model(path="")` (живой COM
+  и `SaveProjectXML`), а дисковую рабочую ревизию с живым проектом;
+- не считать согласование ревизии с кэшем признаком обычного файлового
+  чтения;
 - не ждать `model_ref` от `build_and_verify`;
 - не передавать в `SystemSpec` поля `contracts` и `signals`;
 - не заменять реестр контрактов энциклопедией классов в скилле.

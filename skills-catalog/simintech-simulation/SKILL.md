@@ -1,6 +1,6 @@
 ---
 name: simintech-simulation
-description: Use when running a SimInTech model and getting its results — creating a computable project, setting the calculation end time, starting the run, and reading results from the «В файл» block. Explains why GetProjectSignalList returns nothing and why Project.new() never advances model time.
+description: "Use when running a SimInTech model and getting its results: live COM simulate or offline CLI convert_project/run_project_file without COM. Covers creating a computable project, setting the calculation end time, starting the run, and reading results from the «В файл» block with fresh-output verification. Explains why GetProjectSignalList returns nothing and why Project.new() never advances model time, and states that live P09 probes are unverified."
 ---
 
 # Запуск расчёта и получение результата
@@ -8,20 +8,88 @@ description: Use when running a SimInTech model and getting its results — crea
 Проект для расчёта создаётся из шаблона, время расчёта задаёт `end_time` —
 это описано в скилле `simintech-model-building`. Здесь — про сам расчёт.
 
+Есть два контура:
+
+- `simulate` и низкоуровневые инструменты работают через **живой COM** с
+  открытым проектом в памяти (режим `com`; по умолчанию действует переходный
+  `com`). В `cli`/`file`/`SIMINTECH_MCP_NO_COM=1` COM запрещён до вызова;
+  отказ режима не повторяйте через COM.
+- `convert_project` и `run_project_file` идут **без COM** через CLI
+  headless на изолированной копии проекта. Режим `file` запрещает запуск
+  SimInTech; явный `auto` исполняет только `verified` маршруты, а CLI-маршрут
+  до живой Windows-пробы имеет статус `unverified`.
+
+Проверку режима и маршрутов делайте пассивно: `doctor(connect=False)` и
+`simintech://capabilities` (`/json` для машинной формы). Живые Windows-пробы
+P09 не выполнялись; изложенные ниже живые COM-наблюдения относятся к прежним
+замерам 15.09-16.10.2026, а offline-путь подтверждён unit-тестами и
+имитацией headless-процесса.
+
 ## Композит simulate
 
 `simulate(to_time=N, end_time=..., step_count=..., output_path=...)` объединяет
 `set_calc_time`, `run`/`step`, `get_time`, `read_output_file` и
 `summarize_output_file`. Возвращает модельное время и сводку результата.
 `end_time` меняет конечное время расчёта, `step_count` заменяет `run` на шаги.
-Для точечного контроля используйте низкоуровневые инструменты ниже.
+Это **живой COM-контур**. Для точечного контроля используйте низкоуровневые
+инструменты ниже.
+
+## Офлайн-расчёт через CLI без COM
+
+`run_project_file(project_path, end_time=None, timeout=300, keep_copy=False,
+output_paths=None, expected_lines=None, expected_text=None)` переносит проект
+в изолированную копию задания и запускает:
+
+```
+mmain.exe /silentmode <копия> [/setparameter endtime <N>] /start /run /exitonstop
+```
+
+Исходный файл и sidecar-файлы не меняются. Для `.prt` перед расчётом при
+необходимости выполните `convert_project` в явный разрешённый выходной путь
+вне исходного дерева. `end_time` здесь - конечное время расчёта проекта
+(`/setparameter endtime`), а не момент остановки `run(to_time=...)`; в живом
+пути `to_time` задаёт ожидаемый момент модельного времени, `end_time` -
+свойство проекта `endtime`, шаг расчёта (синхронизации) берётся из настроек
+расчёта (у шаблона 0.001 с), а `step(n)` считает шаги, а не секунды.
+
+**Код возврата не доказывает расчёт.** `rc=0` без свежего выходного файла и
+совпавшего ожидания (или подтверждённого валидатора) даёт
+`effect_status=unverified`, `verified=False`. Подтверждённый результат
+(`verified`) требует объявленного `output_paths` (относительные пути внутри
+копии проекта), свежести файла после старта операции и совпадения
+`expected_lines`/`expected_text` (они допустимы только для одного
+текстового выхода). Подтверждайте принадлежность файла копии и прогону: файл
+вне копии, старый файл до старта или непроверенный текстовый выход не
+считаются доказательством. Ответ называет `opid`, статусы процесса, эффекта
+и очистки, ревизию, артефакты и лог.
+
+Проверяемый пример для схемы «Константа 2 → Усилитель 3 → В файл»: проект
+хранит блок «В файл» с `count=1` и `step=[0.2]` в каталоге результатов;
+офлайн-прогон копии проверяет свежий `out.txt` по строкам времени и значения
+6 (6 строк от 0 до 1):
+
+```
+run_project_file(
+    project_path="<каталог работ>/model.prt",
+    end_time=1.0,
+    output_paths=["out.txt"],
+    expected_lines=["<строки времени и значения из эталонного прогона>"],
+)
+```
+
+Без `expected_lines`/`expected_text` или валидатора такой прогон честно
+остаётся `unverified`, даже при `rc=0`. Пакетный `.pak` (P10) headless-путём
+не подтверждён: не обещайте результат пакетного расчёта без отдельной
+проверки и живого протокола.
 
 ## Инструменты
 
 | Инструмент | Назначение |
 |---|---|
-| `simulate(...)` | Один вызов: время, run/step, чтение и сводка |
-| `create_project(end_time=N)` | Проект из шаблона + конечное время расчёта |
+| `simulate(...)` | Живой COM: один вызов, время, run/step, чтение и сводка |
+| `convert_project(project_path, output_path=None)` | CLI без COM: `.prt` <-> `.xprt` на копии с проверкой результата |
+| `run_project_file(...)` | CLI без COM: headless-расчёт копии и проверка свежего выхода |
+| `create_project(end_time=N)` | Проект из шаблона + конечное время расчёта (COM) |
 | `set_calc_time(N)` | Изменить конечное время расчёта (свойство `endtime`) |
 | `run(to_time=N)` | Расчёт до момента N секунд |
 | `step(n)` | N шагов расчёта (шаг — из настроек расчёта: у шаблона 0.001 с) |
@@ -72,6 +140,13 @@ read_output_file("out.txt")                             # 0…1, значени�
 (живой замер 03.10.2026). Вторая колонка результата — второй блок «В файл»;
 пересборка пинов этого класса текстом не проверялась.
 
+**Подтверждённый результат только по свежему файлу.** И для `simulate`, и
+для `run_project_file` сообщение об успехе само по себе не доказывает расчёт:
+нужен свежий выходной файл (созданный после старта операции) и проверка его
+строк/времени, а для `run_project_file` - совпадение `expected_lines` или
+`expected_text` с объявленным `output_paths`. Иначе результат остаётся
+`unverified`.
+
 ## `get_signal` требует базы сигналов проекта
 
 `GetProjectSignalList` (COM) возвращает **только обменные сигналы** — созданные
@@ -91,8 +166,11 @@ read_output_file("out.txt")                             # 0…1, значени�
 
 `run(to_time=…)` **отказывает** (`isError`) с сообщением «Расчёт не дошёл до
 N с: модельное время …», если время не выросло; `step` отказывает так же
-(«время не сдвинулось»). Успех без роста времени не выдаётся. Причины, по
-которым это бывает:
+(«время не сдвинулось»). Успех без роста времени не выдаётся. Для
+`run_project_file` нулевой код возврата без свежего проверенного файла или
+валидатора тоже означает `unverified`, а не подтверждённый результат. Для
+пакетного `.pak` (P10) подтверждённого headless-протокола нет. Причины, по
+которым расчёт не идёт:
 
 - модель создана пустой (`NewProject`) — в ней нет расчётного слоя;
 - **у какого-то блока висит неподключённый вход** (см. ниже);
@@ -130,4 +208,9 @@ N с: модельное время …», если время не выросл
 
 COM API SimInTech работает только на Windows и требует зарегистрированного
 сервера (`mmain.exe /regserver`). На других платформах `status()` вернёт
-сообщение о несовместимости, а расчётные инструменты — ошибку.
+сообщение о несовместимости, а расчётные COM-инструменты возвращают ошибку.
+Офлайн-путь `convert_project`/`run_project_file` тоже запускает `mmain.exe`
+(Windows или WSL-путь к поставке), но не требует регистрации COM; разбор
+готового `.xprt` и чтение результата без запуска доступны и на Linux. Живые
+Windows-пробы P09 не выполнялись: CLI- и live COM-маршруты расчёта остаются
+`unverified`.
