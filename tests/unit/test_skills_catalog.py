@@ -1468,3 +1468,345 @@ def test_model_ir_skill_names_core_tools_and_verdicts():
         assert verdict in text, f"в скилле нет вердикта {verdict}"
     assert "simintech://guides/model-ir" in text
     assert "model_ref" in text
+
+
+# ─── P0 CLI-first: режимы, границы достоверности и манифесты ───────
+
+SKILL_MAX_BYTES = 64 * 1024
+
+#: Длинное тире (em dash) в добавляемых разделах не используется.
+EM_DASH = "\u2014"
+
+
+def _section(text: str, heading: str) -> str:
+    """Тело раздела от заголовка до следующего заголовка того же или
+    старшего уровня."""
+    marker = heading if heading.startswith("#") else f"## {heading}"
+    assert marker in text, f"нет раздела {marker!r}"
+    body = text.split(marker, 1)[1]
+    if marker.startswith("## "):
+        stop = body.find("\n## ")
+    else:
+        stop = body.find("\n### ")
+        other = body.find("\n## ")
+        if other != -1 and (stop == -1 or other < stop):
+            stop = other
+    return body if stop == -1 else body[:stop]
+
+
+@pytest.mark.parametrize("skill", _skill_dirs(), ids=lambda p: p.name)
+def test_skill_md_within_size_limit(skill):
+    """Текст скилла отдаётся в контекст: предел 64 КиБ из skills.py."""
+    size = (skill / "SKILL.md").stat().st_size
+    assert size <= SKILL_MAX_BYTES, (
+        f"{skill.name}: SKILL.md {size} байт больше {SKILL_MAX_BYTES}"
+    )
+
+
+def test_p0_added_sections_have_no_em_dash():
+    """Добавленные P0-разделы и хвосты verified_note без U+2014."""
+    readme = README_PATHS[0].read_text(encoding="utf-8")
+    lib = _skill("simintech-library-curation")
+    lang_core = _skill("simintech-language-core")
+    langblock = _skill("simintech-langblock")
+    sections = [
+        ("README", _section(readme, "## Режимы исполнения и CLI без COM")),
+        ("universal", _section(
+            _skill("simintech-universal-workflow"),
+            "## Режим исполнения",
+        )),
+        ("model-ir-hashes", _section(
+            _skill("simintech-model-ir"), "### model_hash и content_hash")),
+        ("model-ir-cache", _section(
+            _skill("simintech-model-ir"),
+            "### Рабочая ревизия и кэш файла",
+        )),
+        ("model-ir-example", _section(
+            _skill("simintech-model-ir"), "### Анализ файла без COM")),
+        ("simulation-cli", _section(
+            _skill("simintech-simulation"),
+            "## Офлайн-расчёт через CLI без COM",
+        )),
+        ("model-building-modes", _section(
+            _skill("simintech-model-building"),
+            "### Режимы исполнения и достоверность P0",
+        )),
+        ("library-new-path", lib.split(
+            "**Штатный путь", 1)[1].split(
+                "**Голый `simintech-generate-catalog`", 1)[0]),
+        ("language-core-contexts", _section(
+            lang_core, "## Контексты: макрос, страница, блок")),
+        ("language-core-macro", lang_core.split(
+            "- **Формы запуска макроса", 1)[1].split(
+                "**Контекст макроса", 1)[0]),
+        ("langblock-post-save", langblock.split(
+            "После записи `Script` проверяйте последовательно:", 1)[1].split(
+                "\n## ", 1)[0]),
+    ]
+    for name, body in sections:
+        assert EM_DASH not in body, f"{name}: U+2014 в добавленном разделе"
+
+    for skill in _skill_dirs():
+        data = yaml.safe_load(
+            (skill / "manifest.yaml").read_text(encoding="utf-8"))
+        note = " ".join((data.get("verified_note") or "").split())
+        marker = (
+            "P0 (docs/cli-first-p0)"
+            if "P0 (docs/cli-first-p0)" in note
+            else "Обновление P0 (docs/cli-first-p0)"
+        )
+        assert marker in note, f"{skill.name}: нет P0-части verified_note"
+        tail = note.split(marker, 1)[1]
+        assert EM_DASH not in tail, (
+            f"{skill.name}: U+2014 в добавленной части verified_note"
+        )
+
+
+def test_universal_workflow_skill_describes_modes_and_passive_doctor():
+    """Скилл порядка работы называет режимы, пассивный doctor и границы P0."""
+    flat = _flat(_skill("simintech-universal-workflow"))
+    for needle in (
+        "doctor(connect=False)",
+        "не создаёт COM-клиент",
+        "не подключается и не поднимает `mmain.exe`",
+        "doctor(connect=True)",
+        "simintech://capabilities",
+        "simintech://capabilities/json",
+        "SIMINTECH_MCP_BACKEND=auto|cli|file|com",
+        "SIMINTECH_MCP_NO_COM=1",
+        "переходный `com`",
+        "только `verified` файловые, CLI и пассивные маршруты",
+        "запрещают COM до вызова",
+        "запрещает запуск SimInTech",
+        "не повторяйте вызов через COM",
+        "P01-P05/P09/P12 не выполнялись",
+        "остаются `unverified`",
+        # существующие правила копии, хешей и ссылочных субмоделей сохранены
+        "SaveProjectXML",
+        "filename=",
+        "subsystem:",
+        "model_ref",
+        "structure_hash",
+    ):
+        assert needle in flat, f"universal-workflow: нет {needle!r}"
+
+
+def test_model_ir_skill_separates_file_convert_live_and_hashes():
+    """Model IR различает файл, convert_project, живой путь и оба хеша."""
+    flat = _flat(_skill("simintech-model-ir"))
+    for needle in (
+        "load_model(path=...)",
+        "convert_project",
+        "вне исходного дерева",
+        'path=""',
+        "SaveProjectXML",
+        "живым COM-путём",
+        "model_ref",
+        "model_hash",
+        "content_hash",
+        "structure_hash",
+        "подтверждённый кэшированный снимок",
+        "origin_path",
+        "зависимостей",
+        "инвалидируется",
+        "live=unverified",
+        "P01-P05/P09/P12 не выполнялись",
+    ):
+        assert needle in flat, f"model-ir: нет {needle!r}"
+
+
+def test_simulation_skill_documents_offline_cli_without_false_verified():
+    """Расчёт описывает офлайн CLI и не выдаёт rc=0 за подтверждение."""
+    flat = _flat(_skill("simintech-simulation"))
+    for needle in (
+        "живой COM",
+        "convert_project",
+        "run_project_file",
+        "без COM",
+        "изолированную копию",
+        "/setparameter endtime",
+        "/start /run /exitonstop",
+        "output_paths",
+        "expected_lines",
+        "expected_text",
+        "свежего выходного файла",
+        "rc=0",
+        "unverified",
+        "verified",
+        "P09 не выполнялись",
+        ".pak",
+        "P10",
+        "не подтверждён",
+    ):
+        assert needle in flat, f"simulation: нет {needle!r}"
+
+
+def test_model_building_skill_states_p0_modes_and_contours():
+    """Скилл сборки называет режимы, COM-контур правок и CLI-инструменты."""
+    flat = _flat(_skill("simintech-model-building"))
+    for needle in (
+        "doctor(connect=False)",
+        "SIMINTECH_MCP_BACKEND=auto|cli|file|com",
+        "SIMINTECH_MCP_NO_COM=1",
+        "apply_edits",
+        "rename_blocks",
+        "живым COM-контуром",
+        "не переведены",
+        "convert_project",
+        "run_project_file",
+        "без COM",
+        "P01-P05/P09/P12 не выполнялись",
+        "unverified",
+    ):
+        assert needle in flat, f"model-building: нет {needle!r}"
+
+
+def test_library_curation_prefers_xprt_without_com():
+    """Штатный разбор выгрузки не требует COM, Windows и comtypes."""
+    flat = _flat(_skill("simintech-library-curation"))
+    for needle in (
+        "simintech-generate-catalog --xprt <файл> --out <выход>",
+        "без COM, без Windows и без группы `com` (comtypes не нужен)",
+        "simintech-api[com]",
+        "отдельная задача",
+        "Профиль",
+        "лицензия",
+        "--coverage --bin-dir",
+        "затирает поставку",
+    ):
+        assert needle in flat, f"library-curation: нет {needle!r}"
+    data = yaml.safe_load(
+        (CATALOG / "simintech-library-curation" / "manifest.yaml")
+        .read_text(encoding="utf-8"))
+    platform = data["requires"]["platform"]
+    assert "Linux" in platform
+    assert "simintech-api[com]" in platform
+
+
+def test_language_core_states_macro_statuses_and_contexts():
+    """Контексты макроса, страницы и блока; /projmacros и /packmacros честны."""
+    text = _skill("simintech-language-core")
+    flat = _flat(text)
+    for needle in (
+        "## Контексты: макрос, страница, блок",
+        "/projmacros",
+        "не подтверждён",
+        "/packmacros",
+        "candidate_unverified",
+        "get_block_script",
+        "set_block_script",
+        "reinitlangblock",
+        "getcurrentprojectid",
+        "getcurrentcontainer",
+        "Контекст макроса",
+    ):
+        assert needle in flat, f"language-core: нет {needle!r}"
+    assert "макрос исполняется" not in text
+
+
+def test_langblock_manifest_lists_block_script_tools():
+    """get_block_script/set_block_script в зависимостях; проверка после записи."""
+    skill = CATALOG / "simintech-langblock"
+    data = yaml.safe_load(
+        (skill / "manifest.yaml").read_text(encoding="utf-8"))
+    tools = set(data["requires"]["mcp_tools"])
+    assert {"get_block_script", "set_block_script"} <= tools
+    flat = _flat((skill / "SKILL.md").read_text(encoding="utf-8"))
+    for needle in (
+        "get_block_script",
+        "set_block_script",
+        "reinitlangblock",
+        "После записи `Script` проверяйте последовательно",
+        "после сохранения",
+        "фактические пины",
+    ):
+        assert needle in flat, f"langblock: нет {needle!r}"
+
+
+@pytest.mark.parametrize("skill", _skill_dirs(), ids=lambda p: p.name)
+def test_manifest_mcp_tools_are_mentioned_in_skill(skill):
+    """requires.mcp_tools не содержит инструментов, не названных в SKILL.md."""
+    data = yaml.safe_load(
+        (skill / "manifest.yaml").read_text(encoding="utf-8")) or {}
+    tools = (data.get("requires") or {}).get("mcp_tools") or []
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    missing = [
+        name for name in tools
+        if not re.search(
+            r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])",
+            text,
+        )
+    ]
+    assert not missing, (
+        f"{skill.name}: в manifest есть не названные в SKILL инструменты: "
+        f"{missing}"
+    )
+
+
+def test_p0_manifests_declare_new_tools():
+    """Изменённые пары объявляют инструменты новых P0-путей."""
+    expected = {
+        "simintech-universal-workflow": {
+            "doctor", "status", "convert_project", "run_macro_file",
+            "run_project_file",
+        },
+        "simintech-model-ir": {"load_model", "convert_project", "status"},
+        "simintech-simulation": {
+            "simulate", "convert_project", "run_project_file",
+        },
+        "simintech-model-building": {
+            "apply_edits", "rename_blocks", "convert_project",
+            "run_project_file",
+        },
+        "simintech-library-curation": {
+            "add_block", "get_block_params", "set_block_param",
+        },
+        "simintech-language-core": {"get_block_script", "set_block_script"},
+        "simintech-langblock": {"get_block_script", "set_block_script"},
+    }
+    for skill, wanted in expected.items():
+        data = yaml.safe_load(
+            (CATALOG / skill / "manifest.yaml").read_text(encoding="utf-8"))
+        tools = set((data.get("requires") or {}).get("mcp_tools") or [])
+        assert wanted <= tools, f"{skill}: нет {sorted(wanted - tools)}"
+
+
+@pytest.mark.parametrize("skill", _skill_dirs(), ids=lambda p: p.name)
+def test_manifest_verified_note_separates_unit_and_live_probes(skill):
+    """verified_note честно отделяет unit/имитацию от живых Windows-проб."""
+    data = yaml.safe_load(
+        (skill / "manifest.yaml").read_text(encoding="utf-8"))
+    note = _flat(data.get("verified_note") or "")
+    assert "unverified" in note, f"{skill.name}: нет unverified в verified_note"
+    assert "не выполнялись" in note, (
+        f"{skill.name}: не сказано, что живые Windows-пробы не выполнялись"
+    )
+    marker = (
+        "P09" if skill.name == "simintech-simulation"
+        else "P01-P05/P09/P12"
+    )
+    assert marker in note, f"{skill.name}: нет пробы {marker}"
+    assert "unit" in note.lower() or "имитац" in note.lower(), (
+        f"{skill.name}: verified_note не называет unit или имитацию"
+    )
+
+
+@pytest.mark.parametrize("readme", README_PATHS, ids=_doc_id)
+def test_readme_describes_p0_modes_and_unverified(readme):
+    """README называет режимы P0, CLI без COM и границу unverified."""
+    flat = _flat(readme.read_text(encoding="utf-8"))
+    for needle in (
+        "SIMINTECH_MCP_BACKEND=auto|cli|file|com",
+        "SIMINTECH_MCP_NO_COM=1",
+        "doctor(connect=False)",
+        "simintech://capabilities/json",
+        "convert_project",
+        "run_macro_file",
+        "run_project_file",
+        "P01-P05/P09/P12 не выполнялись",
+        "unverified",
+        "simintech-generate-catalog --xprt <файл> --out <выход>",
+        "simintech-api[com]",
+        "comtypes",
+    ):
+        assert needle in flat, f"{readme.name}: нет {needle!r}"
