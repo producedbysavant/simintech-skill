@@ -18,6 +18,10 @@ source_of_truth:
   - https://github.com/producedbysavant/simintech-code/blob/main/docs/knowledge/04-block-catalog.md
   - https://github.com/producedbysavant/simintech-code/blob/main/pyproject.toml
 verified: true
+verification:
+  unit: verified
+  simulation: verified
+  live_windows: unverified
 verified_note: >
   Отсутствие GetPropCount/GetPropName и молчаливый отказ SetBlockProp
   подтверждены картой методов COM API и проверкой на реальном SimInTech

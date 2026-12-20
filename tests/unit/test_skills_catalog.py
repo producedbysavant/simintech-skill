@@ -1653,8 +1653,14 @@ def test_simulation_skill_documents_offline_cli_without_false_verified():
         "filename=out.txt",
         "абсолютный путь в каталоге результатов",
         "verify_result_file",
-        "независимой проверкой без текстовых ожиданий",
-        "`.xprt`, `.xml`, `.json`, `.pak`",
+        "`.xprt`, `.xml` и `.pak`",
+        "`.json`",
+        "только на синтаксис",
+        "достигнутое время",
+        "итоговый маркер",
+        "возвращает ошибку",
+        "Артефакт читается",
+        "расчёт достиг цели",
         "внутренняя деталь библиотеки",
         "свежести файла после старта операции",
         "рост модельного времени",
@@ -1819,6 +1825,17 @@ def test_p0_manifests_declare_new_tools():
             (CATALOG / skill / "manifest.yaml").read_text(encoding="utf-8"))
         tools = set((data.get("requires") or {}).get("mcp_tools") or [])
         assert wanted <= tools, f"{skill}: нет {sorted(wanted - tools)}"
+
+
+@pytest.mark.parametrize("skill", _skill_dirs(), ids=lambda p: p.name)
+def test_manifest_verification_levels_are_separate(skill):
+    """Манифест хранит отдельные статусы unit, имитации и живой сборки."""
+    data = yaml.safe_load(
+        (skill / "manifest.yaml").read_text(encoding="utf-8"))
+    verification = data.get("verification") or {}
+    assert verification.get("unit") == "verified", skill.name
+    assert verification.get("simulation") == "verified", skill.name
+    assert verification.get("live_windows") == "unverified", skill.name
 
 
 @pytest.mark.parametrize("skill", _skill_dirs(), ids=lambda p: p.name)

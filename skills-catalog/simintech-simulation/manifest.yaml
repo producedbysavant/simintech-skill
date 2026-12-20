@@ -34,6 +34,10 @@ source_of_truth:
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/cli_ops.py
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/execution/mode.py
 verified: true
+verification:
+  unit: verified
+  simulation: verified
+  live_windows: unverified
 verified_note: >
   Проверено на SimInTech64 2026-09-15 через MCP по stdio: проект из шаблона
   «Схема модели общего вида.prt» (OpenTemplate) считает; SetLayerProp(…,
@@ -49,7 +53,7 @@ verified_note: >
   шаг — из настроек расчёта (прежнее «+0.001 за шаг» снято), висячий
   «Порт входа» расчёт не останавливает (замеры 08.10.2026, 2.26.9.29).
   Обновление P0 (docs/cli-first-p0): офлайн-путь convert_project и
-  run_project_file, проверка свежего выходного файла, строк и времени
+  run_project_file, проверка свежего выходного файла и строк; достижение end_time без итогового маркера модели не подтверждается
   подтверждены unit-тестами simintech-code и simintech-mcp и имитацией
   headless-процесса (P03/P09 в имитации). Живые Windows-пробы P09 не
   выполнялись; CLI-маршрут расчёта и пакетный .pak (P10) остаются

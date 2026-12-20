@@ -22,6 +22,10 @@ source_of_truth:
   # Запись скрипта блока: get_block_script/set_block_script и reinitlangblock.
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/block_script.py
 verified: true
+verification:
+  unit: verified
+  simulation: verified
+  live_windows: unverified
 verified_note: >
   Каркас, порядок объявлений и правила трансляции сведены 2026-10-01 из канона
   языка simintech-code (language/syntax.md, language/pitfalls.md,

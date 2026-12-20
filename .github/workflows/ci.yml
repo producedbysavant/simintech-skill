@@ -28,7 +28,15 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: producedbysavant/simintech-code
+          ref: b84e2c6fb6a3499c2d7ab9724508d69de67eb0c7
           path: .simintech-code
+
+      - name: Checkout simintech-mcp
+        uses: actions/checkout@v7
+        with:
+          repository: producedbysavant/simintech-mcp
+          ref: a58b75cddbe8f24436d98ca86149e243446d1b89
+          path: .simintech-mcp
 
       - uses: actions/setup-python@v7
         with:
@@ -43,6 +51,7 @@ jobs:
       - name: Тесты
         env:
           SIMINTECH_CODE_DIR: ${{ github.workspace }}/.simintech-code
+          SIMINTECH_MCP_DIR: ${{ github.workspace }}/.simintech-mcp
         # Сверка должна исполниться, а не скипнуться: скип — это зелёный PR
         # при разошедшемся содержимом.
         run: pytest tests/unit -q -rs

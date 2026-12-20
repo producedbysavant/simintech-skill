@@ -35,6 +35,10 @@ source_of_truth:
   - https://github.com/producedbysavant/simintech-code/blob/main/docs/knowledge/11-model-ir.md
   - https://github.com/producedbysavant/simintech-code/blob/main/docs/superpowers/specs/2026-10-30-functional-semantics-pilot.md
 verified: true
+verification:
+  unit: verified
+  simulation: verified
+  live_windows: unverified
 verified_note: >
   Процессный скилл: он не добавляет утверждений о поведении среды, а
   фиксирует порядок работы с инструментами и режимами исполнения. Структура,

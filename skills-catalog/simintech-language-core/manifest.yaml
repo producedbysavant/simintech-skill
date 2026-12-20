@@ -76,6 +76,10 @@ related_skills:
   # существует как самостоятельно установленный, здесь только ссылка.
   - simintech-inc-quoting  # внешний, не в skills-catalog/
 verified: true
+verification:
+  unit: verified
+  simulation: verified
+  live_windows: unverified
 verified_note: >
   Синтаксис, типы и .inc — перенесено из репозитория simintech-code (ранее
   simintech-code-library); раздел про .inc подтверждён практическим опытом
