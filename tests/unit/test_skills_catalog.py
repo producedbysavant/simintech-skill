@@ -1600,6 +1600,7 @@ def test_model_ir_skill_separates_file_convert_live_and_hashes():
         "вне исходного дерева",
         "audit_project_outputs",
         "PathPolicyError",
+        "абсолютный или сетевой путь в свойствах проекта",
         "относительными путями внутри копии",
         "каталоге результатов",
         'path=""',
@@ -1621,7 +1622,9 @@ def test_model_ir_skill_separates_file_convert_live_and_hashes():
 
 def test_simulation_skill_documents_offline_cli_without_false_verified():
     """Расчёт описывает офлайн CLI и не выдаёт rc=0 за подтверждение."""
-    flat = _flat(_skill("simintech-simulation"))
+    text = _skill("simintech-simulation")
+    assert text.count("**Код возврата не доказывает расчёт.**") == 1
+    flat = _flat(text)
     for needle in (
         "живой COM",
         "convert_project",
@@ -1635,6 +1638,7 @@ def test_simulation_skill_documents_offline_cli_without_false_verified():
         "expected_text",
         "audit_project_outputs",
         "PathPolicyError",
+        "абсолютный или сетевой путь в свойствах проекта",
         "относительный путь внутри изолированной копии",
         "filename=out.txt",
         "абсолютный путь в каталоге результатов",
