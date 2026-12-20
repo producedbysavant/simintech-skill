@@ -19,6 +19,28 @@
 | `simintech-langblock/` | Блок «Язык программирования»: шаблон и формат скрипта блока (порядок секций, порты, кодогенерация, чек-лист) |
 | `simintech-library-curation/` | Регенерация каталога свойств блоков |
 
+## Режимы исполнения и CLI без COM
+
+MCP-сервер `simintech-mcp` P0 принимает режим исполнения
+`SIMINTECH_MCP_BACKEND=auto|cli|file|com` (без переменной действует
+переходный `com`) и `SIMINTECH_MCP_NO_COM=1`. Явный `auto` строгий: только
+`verified` файловые, CLI и пассивные маршруты, COM запрещён. Режимы `cli` и
+`file`, а также `NO_COM=1` запрещают COM до вызова; `file` дополнительно
+запрещает запуск SimInTech. Диагностика `doctor(connect=False)` и `status`
+пассивны и не поднимают `mmain.exe`, а `simintech://capabilities` и
+`simintech://capabilities/json` (схема `simintech-capabilities/1`) показывают
+фактические маршруты и статусы `verified`/`unverified`/`unsupported`.
+
+Инструменты `convert_project`, `run_macro_file` и `run_project_file` работают
+через `simintech_api.headless` без COM, на изолированной копии проекта.
+Живые Windows-пробы P01-P05/P09/P12 не выполнялись: P0-пути подтверждены
+unit-тестами и имитацией headless-процесса, а CLI-маршруты и live
+COM-маршруты в отчёте возможностей остаются `unverified`. Каталог свойств
+блоков разбирается из готовой выгрузки
+`simintech-generate-catalog --xprt <файл> --out <выход>` без COM, Windows и
+comtypes; снятие новой выгрузки является отдельной задачей с
+`simintech-api[com]` и Windows.
+
 ## Что не вошло
 
 `simintech-code-generation` (полный цикл генерации C/ST-кода) в исходном плане
@@ -57,7 +79,10 @@
 M1-M3 в [`simintech-mcp`](https://github.com/producedbysavant/simintech-mcp):
 `load_model`, паспорт, запросы к графу, контракты и `build_and_verify`.
 Живой приёмки на Windows не было; статус и границы названы в
-`simintech-model-ir/manifest.yaml`.
+`simintech-model-ir/manifest.yaml`. Обновление P0 (режимы исполнения,
+пассивная диагностика и CLI-инструменты без COM) подтверждено unit-тестами
+и имитацией headless-процесса; живые Windows-пробы P01-P05/P09/P12 не
+выполнялись, а CLI- и live COM-маршруты остаются `unverified`.
 
 **Чего в скиллах нет намеренно:** имён свойств из
 [`blocks/`](https://github.com/producedbysavant/simintech-code/tree/main/blocks).
@@ -83,6 +108,12 @@ checkout рядом (или `SIMINTECH_CODE_DIR`); без него она про
 поэтому `-rs` в команде: пропущенная проверка это не пройденная, и её причину
 надо видеть. В CI сверка обязана исполниться, а не пропуститься: без checkout'а
 набор там падает.
+Совместимая тройка зафиксирована в [`compat.yaml`](compat.yaml): SHA
+`simintech-code` и `simintech-mcp`, обязательные URI ресурсов и сценарии с
+режимом, аргументами, ожидаемым отказом, артефактом и разделением обязательных
+и дополнительных инструментов. Тесты сверяют с checkout'ами MCP
+(`SIMINTECH_MCP_DIR`) сигнатуры инструментов, варианты маршрутов, статусы и
+ресурсы; CI выгружает оба репозитория по этим SHA.
 Оттуда же берётся и сверка пересказанного с источником: набор несоздаваемых
 классов — из
 [`simintech_api/constants.py`](https://github.com/producedbysavant/simintech-code/blob/main/simintech_api/constants.py),

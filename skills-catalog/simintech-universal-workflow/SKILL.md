@@ -1,6 +1,6 @@
 ---
 name: simintech-universal-workflow
-description: "Use when starting any SimInTech MCP task: build a source map first (doctor, Model IR, model text, topology, live COM, contracts), work on a copy, choose the source by question, change one thing, and keep evidence with hashes. Prevents treating one tool as the whole model."
+description: "Use when starting any SimInTech MCP task: check the mode with passive doctor(connect=False) and simintech://capabilities, build a source map first (Model IR, model text, topology, live COM, contracts), work on a copy, choose the source by question, change one thing, and keep evidence with hashes. Prevents treating one tool as the whole model and retrying a mode-denied call through COM."
 ---
 
 # Универсальный порядок работы с SimInTech MCP
@@ -21,14 +21,70 @@ description: "Use when starting any SimInTech MCP task: build a source map first
 карта -> копия -> вопрос -> изменение -> доказательство
 ```
 
+## Режим исполнения
+
+В начале задачи вызовите пассивную диагностику `doctor(connect=False)` (это
+значение по умолчанию): она показывает режим, путь установки и известные
+каталоги, но не создаёт COM-клиент, не подключается и не поднимает
+`mmain.exe`. Строка `com` получает `WARN`, лицензия и версия сборки
+остаются «не проверены». Не считайте `doctor()` активной проверкой
+подключения: активная проба возможна только как `doctor(connect=True)` в
+режиме `com`; в `cli` и `file` строка `com` получает `[BLOCKED]` без
+подключения, а явный `auto` отвергает `doctor(connect=True)` до обработчика
+ошибкой `route_unverified_by_mode`.
+Ресурсы `simintech://capabilities` и `simintech://capabilities/json` (схема
+`simintech-capabilities/1`) пассивно показывают режим, фактические маршруты
+и статусы `verified`/`unverified`/`unsupported`, включая причину блокировки
+режимом (`blocked_by_mode`). Запрос отчёта не запускает пробы, COM и
+процессы. `status` тоже пассивен.
+
+Режим задаёт `SIMINTECH_MCP_BACKEND=auto|cli|file|com`; без переменной
+действует переходный `com` ради совместимости.
+
+| Режим | Что разрешено | Что запрещено |
+|---|---|---|
+| `com` (умолчание) | файлы, CLI headless и живой COM | нет |
+| `auto` (явный) | только `verified` файловые, CLI и пассивные маршруты | COM; непроверенный маршрут получает отказ `route_unverified_by_mode` |
+| `cli` | файлы, CLI headless и пассивная диагностика | COM до вызова |
+| `file` | локальные файловые операции и чистые вычисления | запуск SimInTech и COM |
+
+Режимы `cli` и `file`, а также `SIMINTECH_MCP_NO_COM=1` запрещают COM до
+вызова инструмента; `file` дополнительно запрещает запуск SimInTech.
+`SIMINTECH_MCP_NO_COM=1` (истинные значения `1/true/yes/on`) с `auto`,
+`cli` или умолчанием даёт `cli`, с `file` сохраняет более строгий `file`,
+сочетание с `com` является ошибкой конфигурации. Неизвестный backend или
+некорректный `NO_COM` тоже дают ошибку конфигурации без запуска COM. Явный
+`auto` исполняет только `verified` маршруты: пока CLI-маршруты не
+подтверждены стендовой пробой, они получают отказ `route_unverified_by_mode`,
+а не тихую подмену COM.
+
+Не смешивайте виды данных: файл на диске (`.xprt`/`.prt`) читается файловым
+путём (`load_model(path=...)`, для `.prt` сначала `convert_project`), рабочая
+ревизия (`WorkingRevision`: `revision`, `content_hash`) является дисковым
+состоянием с `live=unverified`, а живой проект в памяти доступен только
+через COM (`load_model(path="")`, снимок `SaveProjectXML`). Если режим
+отказал (`com_forbidden_by_mode`, `process_forbidden_by_mode`), не
+повторяйте вызов через COM: покажите причину и доступное действие из
+подсказки. Смену режима выполняет владелец среды, а не тихий обход.
+
+**Достоверность P0.** Живые Windows-пробы P01-P05/P09/P12 не выполнялись.
+Режимы, пассивная диагностика и CLI-инструменты `convert_project`,
+`run_macro_file`, `run_project_file` подтверждены unit-тестами и имитацией
+headless-процесса, но CLI-маршруты и live COM-маршруты в отчёте
+возможностей остаются `unverified`. Не выдавайте их за проверенную
+поставку.
+
 ## 1. Карта
 
 Сначала соберите представления, а не начинайте с правки:
 
-- `doctor`: ownership, версия, проект, каталог результатов;
+- `doctor(connect=False)`: пассивные режим, установка, каталоги и известная
+  сессия; активная проверка только `doctor(connect=True)` в режиме `com`;
+- `simintech://capabilities` (и `/json`): маршруты и их честные статусы;
 - `load_model`: IR, `model_ref`, `structure_hash`, `content_hash`, покрытие,
   семантика и `unknown`;
 - `get_model_manifest`: паспорт в бюджете токенов;
+- `query_model`: точные запросы к графу и функциональное влияние;
 - `export_model_text`: концы проводов, скрипты и субмодели;
 - `load_model(sources=['topology'])`: протокол топологии;
 - `inspect_model` / `list_blocks` / `get_block_params`: живой COM;
@@ -73,6 +129,20 @@ description: "Use when starting any SimInTech MCP task: build a source map first
 Свидетельство действительно только с обоими хешами, условиями прогона,
 изменением и наблюдением. Сравните `influence` с эталоном и экспериментом.
 `unknown` оставьте `unknown`. Реальные модель и траектории не публикуйте.
+Для CLI-прогона (`run_project_file`, `run_macro_file`) код возврата 0 без
+свежего проверенного артефакта оставляет эффект `unverified`; валидатор -
+внутренняя деталь библиотеки и через MCP не передаётся. Различайте три пути:
+относительное имя `out.txt` в `output_paths` задаёт файл внутри изолированной
+копии проекта; после прогона копия по умолчанию удаляется, если не задан
+`keep_copy=True`. Проверенные выходы архивируются под
+`SIMINTECH_ARTIFACTS_DIR` (MCP задаёт корнем архива каталог результатов
+`SIMINTECH_OUTPUT_DIR`, обычно подкаталог операции), а фактические пути
+перечислены в строке `Файлы артефактов`. Подтверждённый результат читайте по
+абсолютному пути из `Файлы артефактов` (он лежит в каталоге результатов, и
+`read_output_file` читает его) или по пути сохранённой копии (`keep_copy=True`,
+строка `Копия проекта`). Относительное имя `out.txt` без подкаталога операции
+через `read_output_file` на архив не укажет, а путь внутри удалённой копии
+уже не существует.
 
 ## Законы
 
@@ -86,6 +156,8 @@ description: "Use when starting any SimInTech MCP task: build a source map first
 
 ## Чек-лист перед ответом
 
+- [ ] режим и маршруты проверены пассивно (`doctor(connect=False)`,
+  `simintech://capabilities`), отказ режима не обойдён через COM;
 - [ ] карта источников собрана, покрытие прочитано;
 - [ ] `model_ref` и оба хеша названы;
 - [ ] вопрос сопоставлен строке матрицы;

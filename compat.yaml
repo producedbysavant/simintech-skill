@@ -1,0 +1,92 @@
+format: simintech-skill-compat/1
+# Совместимая тройка для проверки инструкций: навыки, библиотека и MCP.
+# CI выгружает эти же SHA и сверяет с ними сигнатуры, маршруты и ресурсы.
+revisions:
+  simintech_code: 9c8bb804580b064e8f0c42d1fdb8cdc441745106
+  simintech_mcp: 21957ec4c2b7b8faeb6d8b9741a453c1267a39f6
+
+required_resources:
+  - simintech://capabilities
+  - simintech://capabilities/{format}
+  - simintech://status
+  - simintech://project/blocks
+  - simintech://skills
+  - simintech://tools
+
+scenarios:
+  - id: offline_inspect
+    skill: simintech-model-ir
+    mode: file
+    tool: load_model
+    variant: load_model:file_path
+    status: verified
+    args:
+      path: model.xprt
+    expected: allowed
+    artifact: none
+    required_tools:
+      - load_model
+      - get_model_manifest
+      - query_model
+    optional_tools:
+      - convert_project
+      - run_project_file
+
+  - id: offline_convert
+    skill: simintech-universal-workflow
+    mode: auto
+    tool: convert_project
+    variant: convert_project:cli
+    status: unverified
+    args:
+      project_path: model.prt
+      output_path: out/model.xprt
+    expected: route_unverified_by_mode
+    artifact: output_path file outside source tree and inside SIMINTECH_OUTPUT_DIR
+    required_tools:
+      - doctor
+      - status
+      - convert_project
+      - load_model
+    optional_tools:
+      - run_macro_file
+      - run_project_file
+
+  - id: offline_run
+    skill: simintech-simulation
+    mode: cli
+    tool: run_project_file
+    variant: run_project_file:cli
+    status: unverified
+    args:
+      project_path: model.prt
+      output_paths:
+        - out.txt
+      expected_lines:
+        - t=0 y=1
+    expected: unverified_tool_error_without_time_marker
+    artifact: absolute path in Файлы артефактов inside SIMINTECH_OUTPUT_DIR
+    required_tools:
+      - convert_project
+      - run_project_file
+      - read_output_file
+    optional_tools:
+      - simulate
+
+  - id: live_simulation
+    skill: simintech-simulation
+    mode: com
+    tool: simulate
+    variant: simulate:live_project
+    status: unverified
+    args:
+      to_time: 1.0
+    expected: com_forbidden_by_mode_in_strict_modes
+    artifact: output_path text file inside SIMINTECH_OUTPUT_DIR
+    required_tools:
+      - simulate
+      - status
+      - read_output_file
+      - summarize_output_file
+    optional_tools:
+      - run_project_file
