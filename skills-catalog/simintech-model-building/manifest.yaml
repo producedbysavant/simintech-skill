@@ -1,15 +1,20 @@
 name: simintech-model-building
-version: 0.2.0
-description: Построение и правка модели SimInTech через MCP-инструменты.
+version: 0.3.0
+description: "Построение и правка модели SimInTech через MCP-инструменты: режимная политика и пассивный doctor, COM-контур правок и CLI-конвертация/расчёт."
 requires:
-  # Все MCP-инструменты, упоминаемые в SKILL.md (сверка 28.10.2026): скилл
-  # называет их в тексте, и список — обязательство, а не «ходовые семь».
+  # Все MCP-инструменты, упоминаемые в SKILL.md (сверка 28.10.2026, P0
+  # 20.12.2026): скилл называет их в тексте, и список является обязательством,
+  # а не «ходовые семь».
   mcp_tools:
     - build_model
     - build_and_verify
     - get_model_manifest
     - load_model
     - query_model
+    - apply_edits
+    - rename_blocks
+    - convert_project
+    - run_project_file
     - create_project
     - add_block
     - connect
@@ -56,6 +61,10 @@ source_of_truth:
   # (tool_docs.py) в MCP-сервере.
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/rules.py
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tool_docs.py
+  # Режимы исполнения P0 и CLI-инструменты без COM.
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/execution/mode.py
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/cli_ops.py
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/route_manifest.py
 verified: true
 verified_note: >
   Имена параметров сгенерированы из реального SimInTech (SimInTech64,
@@ -81,3 +90,9 @@ verified_note: >
   до 13 инструментов, полный каталог до 69; добавлен указатель на скилл
   simintech-model-ir и build_and_verify. Живой приёмки Model IR на Windows
   не было, знание опирается на unit-наборы и влитые C1-C5, M1-M3.
+  Обновление P0 (docs/cli-first-p0): режимная политика, пассивный
+  doctor(connect=False) и CLI-инструменты convert_project/run_project_file
+  подтверждены unit-тестами simintech-mcp и имитацией headless-процесса;
+  apply_edits, rename_blocks и остальные правки модели остаются COM-контуром
+  и на CLI не переведены. Живые Windows-пробы P01-P05/P09/P12 не
+  выполнялись; новые CLI-маршруты и live COM-маршруты остаются unverified.

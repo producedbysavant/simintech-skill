@@ -1,17 +1,24 @@
 name: simintech-universal-workflow
-version: 0.1.0
-description: "Универсальный порядок работы с SimInTech MCP: карта источников, копия, выбор источника по вопросу, одно изменение и доказательство с хешами."
+version: 0.2.0
+description: "Универсальный порядок работы с SimInTech MCP: пассивная диагностика режима и маршрутов, карта источников, копия, выбор источника по вопросу, одно изменение и доказательство с хешами."
 requires:
   mcp_tools:
     - doctor
+    - status
     - load_model
     - get_model_manifest
     - query_model
     - export_model_text
     - inspect_model
+    - list_blocks
+    - get_block_params
     - simulate
     - read_output_file
     - build_and_verify
+    - reload_project
+    - convert_project
+    - run_macro_file
+    - run_project_file
 source_of_truth:
   # Ресурс и инструкции MCP: канонический текст порядка.
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tool_docs.py
@@ -19,6 +26,10 @@ source_of_truth:
   # Обёртка Model IR и поверхность инструментов.
   - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/model_ir.py
   - https://github.com/producedbysavant/simintech-mcp/blob/main/docs/tool-surface.md
+  # Режимы исполнения P0, пассивная диагностика и CLI-инструменты.
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/execution/mode.py
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/cli_ops.py
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/route_manifest.py
   # Факты о COM и Model IR, на которые опирается порядок.
   - https://github.com/producedbysavant/simintech-code/blob/main/docs/reference/com_api_inventory.md
   - https://github.com/producedbysavant/simintech-code/blob/main/docs/knowledge/11-model-ir.md
@@ -26,6 +37,11 @@ source_of_truth:
 verified: true
 verified_note: >
   Процессный скилл: он не добавляет утверждений о поведении среды, а
-  фиксирует порядок работы с уже проверенными инструментами. Структура,
-  frontmatter и ссылки проверены unit-тестами каталога; живой приёмки не
-  требует.
+  фиксирует порядок работы с инструментами и режимами исполнения. Структура,
+  frontmatter и ссылки проверены unit-тестами каталога. Обновление P0
+  (docs/cli-first-p0): пассивные doctor(connect=False) и status, отчёт
+  simintech-capabilities/1, запрет COM в режимах auto/cli/file и NO_COM, а
+  также CLI-инструменты подтверждены unit-тестами simintech-mcp и имитацией
+  headless-процесса (P01-P05/P09 в имитации). Живые Windows-пробы
+  P01-P05/P09/P12 не выполнялись; CLI-маршруты и live COM-маршруты остаются
+  unverified.
