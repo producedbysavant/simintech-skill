@@ -10,7 +10,7 @@ description: Use when building or editing a SimInTech model through the MCP serv
 Видимое ядро: `doctor`, `create_project`, `open_project`, `build_model`,
 `build_and_verify`, `inspect_model`, `load_model`, `get_model_manifest`,
 `query_model`, `simulate`, `format_model`, `read_output_file`, `help_text`.
-Полный каталог 69 инструментов доступен через `search_tools` и ресурс
+Полный каталог 81 инструмент доступен через `search_tools` и ресурс
 `simintech://tools/<name>`; `SIMINTECH_MCP_DISCOVERY=all` возвращает все.
 
 Предпочтительный путь сборки:

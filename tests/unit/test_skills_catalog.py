@@ -1581,6 +1581,14 @@ def test_universal_workflow_skill_describes_modes_and_passive_doctor():
         "не повторяйте вызов через COM",
         "P01-P05/P09/P12 не выполнялись",
         "остаются `unverified`",
+        "[BLOCKED]",
+        "route_unverified_by_mode",
+        "SIMINTECH_ARTIFACTS_DIR",
+        "Файлы артефактов",
+        "SIMINTECH_OUTPUT_DIR",
+        "keep_copy=True",
+        "read_output_file",
+        "внутренняя деталь библиотеки",
         # существующие правила копии, хешей и ссылочных субмоделей сохранены
         "SaveProjectXML",
         "filename=",
@@ -1616,6 +1624,8 @@ def test_model_ir_skill_separates_file_convert_live_and_hashes():
         "инвалидируется",
         "live=unverified",
         "P01-P05/P09/P12 не выполнялись",
+        "output_path` у `convert_project` - путь к",
+        "файлом внутри каталога результатов",
     ):
         assert needle in flat, f"model-ir: нет {needle!r}"
 
@@ -1645,8 +1655,10 @@ def test_simulation_skill_documents_offline_cli_without_false_verified():
         "verify_result_file",
         "независимой проверкой без текстовых ожиданий",
         "`.xprt`, `.xml`, `.json`, `.pak`",
-        "подтверждённый валидатор",
+        "внутренняя деталь библиотеки",
         "свежести файла после старта операции",
+        "рост модельного времени",
+        "`simulate`",
         "rc=0",
         "unverified",
         "verified",
@@ -1656,6 +1668,25 @@ def test_simulation_skill_documents_offline_cli_without_false_verified():
         "не подтверждён",
     ):
         assert needle in flat, f"simulation: нет {needle!r}"
+    assert "подтверждённый валидатор" not in flat
+    assert "И для `simulate`" not in text
+    assert "явным разрешённым каталогом публикации" not in flat
+    assert "обязан быть файлом внутри каталога результатов" in flat
+
+
+def test_skills_p0_surface_and_validator_wording():
+    """P0-поверхность 81 инструмент; агентский «валидатор» не обещается."""
+    building = _flat(_skill("simintech-model-building"))
+    assert "Полный каталог 81 инструмент" in building
+    for name in ("simintech-simulation", "simintech-universal-workflow"):
+        flat = _flat(_skill(name))
+        assert "подтверждённый валидатор" not in flat
+        assert "объявленного валидатора" not in flat
+    ir_manifest = yaml.safe_load(
+        (CATALOG / "simintech-model-ir" / "manifest.yaml").read_text(
+            encoding="utf-8"))
+    assert "run_project_file" in (
+        (ir_manifest.get("requires") or {}).get("mcp_tools") or [])
 
 
 def test_model_building_skill_states_p0_modes_and_contours():
@@ -1767,7 +1798,9 @@ def test_p0_manifests_declare_new_tools():
             "doctor", "status", "convert_project", "run_macro_file",
             "run_project_file",
         },
-        "simintech-model-ir": {"load_model", "convert_project", "status"},
+        "simintech-model-ir": {
+            "load_model", "convert_project", "status", "run_project_file",
+        },
         "simintech-simulation": {
             "simulate", "convert_project", "run_project_file",
         },

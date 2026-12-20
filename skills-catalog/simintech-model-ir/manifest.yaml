@@ -7,6 +7,7 @@ requires:
     - status
     - load_model
     - convert_project
+    - run_project_file
     - get_model_manifest
     - query_model
     - connect
