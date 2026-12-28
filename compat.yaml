@@ -3,7 +3,7 @@ format: simintech-skill-compat/1
 # CI выгружает эти же SHA и сверяет с ними сигнатуры, маршруты и ресурсы.
 revisions:
   simintech_code: 9c8bb804580b064e8f0c42d1fdb8cdc441745106
-  simintech_mcp: f93fce8a4bdaefccaef347470cdb6b3c1ca5e98b
+  simintech_mcp: dc9f1ae5713aee7f0c628ae0bf6d4995d6433edd
 
 required_resources:
   - simintech://capabilities
