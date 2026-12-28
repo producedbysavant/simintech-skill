@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: producedbysavant/simintech-mcp
-          ref: dc9f1ae5713aee7f0c628ae0bf6d4995d6433edd
+          ref: f2316fed20f732ca7ba327acbadfc427bc7c46a8
           path: .simintech-mcp
 
       - uses: actions/setup-python@v7
