@@ -1,7 +1,28 @@
 name: simintech-language-core
-version: 0.2.0
-description: Встроенный язык SimInTech — синтаксис, типы, ограничения.
+version: 0.3.0
+description: Встроенный язык SimInTech - синтаксис, типы, ограничения.
 requires:
+  mcp_tools:
+    - build_model
+    - connect
+    - export_model_text
+    - get_block_script
+    - set_block_script
+    - get_language_function
+    - get_page_script
+    - import_model_text
+    - inject_submodel_script
+    - layout_place
+    - list_blocks
+    - read_output_file
+    - run
+    - run_page_script
+    - save_project
+    - search_language_functions
+    - set_block_param
+    - set_calc_time
+    - set_page_script
+    - step
   data:
     - https://github.com/producedbysavant/simintech-code/blob/main/
 source_of_truth:
@@ -45,11 +66,20 @@ source_of_truth:
   # simintech_code`) требует, чтобы путь существовал в `main`, а не в ветке.
   # Пример-сценарий с численной приёмкой и падающими случаями (MCP-сервер).
   - https://github.com/producedbysavant/simintech-mcp/blob/main/docs/examples/language-contour.md
+  # Формы запуска макроса и статусы /projmacros, /packmacros.
+  - https://github.com/producedbysavant/simintech-code/blob/main/automation/macros.md
+  - https://github.com/producedbysavant/simintech-code/blob/main/automation/cli.md
+  # Скрипт блока: get_block_script/set_block_script и reinitlangblock.
+  - https://github.com/producedbysavant/simintech-mcp/blob/main/simintech_mcp/tools/block_script.py
 related_skills:
   # Не входит в этот каталог: скилл про экранирование кавычек в .inc
   # существует как самостоятельно установленный, здесь только ссылка.
   - simintech-inc-quoting  # внешний, не в skills-catalog/
 verified: true
+verification:
+  unit: verified
+  simulation: verified
+  live_windows: unverified
 verified_note: >
   Синтаксис, типы и .inc — перенесено из репозитория simintech-code (ранее
   simintech-code-library); раздел про .inc подтверждён практическим опытом
@@ -122,3 +152,14 @@ verified_note: >
   Замер 10.11.2026: ссылочная субмодель (filename=) в createmodel должна быть
   одна и последней; записи после неё молча не создаются, две ссылки дают
   not-compiled; встроенные subsystem работают.
+  Обновление P0 (docs/cli-first-p0): контексты макроса, страницы и скрипта
+  блока разведены по проверенным возможностям; формы запуска макроса сверены
+  с automation/macros.md и claims.yaml (замер 06.10.2026): рабочие формы
+  /macros, macros, mstarter macros; /projmacros макрос не исполняет и
+  оставляет процесс живым; /packmacros является кандидатом
+  candidate_unverified. Запись скрипта блока через get_block_script,
+  set_block_script и обязательный reinitlangblock сверена с кодом
+  simintech-mcp и прежними живыми замерами 01-03.10.2026. P0-режимы и
+  CLI-маршруты подтверждены unit-тестами simintech-mcp и имитацией
+  headless-процесса; живые Windows-пробы P01-P05/P09/P12 не выполнялись,
+  CLI-маршруты и live COM остаются unverified.

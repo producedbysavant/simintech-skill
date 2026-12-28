@@ -10,19 +10,42 @@ description: Use when building or editing a SimInTech model through the MCP serv
 Видимое ядро: `doctor`, `create_project`, `open_project`, `build_model`,
 `build_and_verify`, `inspect_model`, `load_model`, `get_model_manifest`,
 `query_model`, `simulate`, `format_model`, `read_output_file`, `help_text`.
-Полный каталог 69 инструментов доступен через `search_tools` и ресурс
+Полный каталог 81 инструмент доступен через `search_tools` и ресурс
 `simintech://tools/<name>`; `SIMINTECH_MCP_DISCOVERY=all` возвращает все.
 
 Предпочтительный путь сборки:
 
 ```
-doctor → build_model(spec=ModelSpec(...)) → inspect_model → simulate
+doctor(connect=False) → build_model(spec=ModelSpec(...)) → list_blocks/inspect_model → simulate
 ```
 
 Для анализа всей модели, паспорта, точных запросов к графу и проверки
 SystemSpec используйте скилл `simintech-model-ir`: `build_and_verify`
 компилирует спецификацию до COM, собирает модель и возвращает вердикт
 `passed`/`partial`/`failed`.
+
+### Режимы исполнения и достоверность P0
+
+В начале задачи вызывайте пассивный `doctor(connect=False)`: он не создаёт
+COM-клиент, не подключается и не поднимает `mmain.exe`; активная проверка COM
+возможна только через `doctor(connect=True)` в режиме `com`. Режим задаёт
+`SIMINTECH_MCP_BACKEND=auto|cli|file|com` (по умолчанию переходный `com`):
+явный `auto` строгий (только `verified` файловые, CLI и пассивные маршруты,
+COM запрещён), `cli`, `file` и `SIMINTECH_MCP_NO_COM=1` запрещают COM до
+вызова, `file` дополнительно запрещает запуск SimInTech. Фактические маршруты
+и статусы смотрите в `simintech://capabilities` и
+`simintech://capabilities/json`. Отказ режима не повторяйте через COM:
+покажите причину и доступное действие из подсказки.
+
+`apply_edits` и `rename_blocks` пока остаются живым COM-контуром и на CLI не
+переведены (как и `add_block`, `connect`, `set_block_param`, `build_model`).
+CLI-инструменты `convert_project` (конвертация `.prt`/`.xprt` на копии) и
+`run_project_file` (headless-расчёт копии) работают без COM через
+`mmain.exe /silentmode`. Живые Windows-пробы P01-P05/P09/P12 не выполнялись:
+новые CLI-маршруты и режимы подтверждены unit-тестами и имитацией
+headless-процесса, а live COM-маршруты, включая `apply_edits` и
+`rename_blocks`, остаются `unverified`; прежние живые замеры в разделах не
+являются подтверждением P0-путей.
 
 `build_model` импортирует блоки и субмодели текстом, верхнеуровневые провода
 создаёт `connect` по фактическим портам, подгоняет размеры блоков (16 px на

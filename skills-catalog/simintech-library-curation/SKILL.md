@@ -1,6 +1,6 @@
 ---
 name: simintech-library-curation
-description: Use when block property names need to be known, verified, or added to the catalog — before writing a block catalog by hand, or when set_block_param reports a parameter missing from the catalog.
+description: "Use when block property names need to be known, verified, or added to the catalog, before writing a block catalog by hand, or when set_block_param reports a parameter missing from the catalog. The standard path parses a ready .xprt dump with --xprt without COM or Windows."
 ---
 
 # Каталог свойств блоков
@@ -31,14 +31,37 @@ description: Use when block property names need to be known, verified, or added 
 
 ## Как сгенерировать
 
-Обход (снятие выгрузки) требует Windows и зарегистрированного COM-сервера;
-разбор готовой выгрузки и измерение покрытия работают где угодно, включая Linux.
-
-**Полный обход (Windows).** Классы берутся из индекса библиотек `.csl`,
-ограниченного профилем, поэтому каталог покрывает всё, что профиль грузит:
+**Штатный путь: разбор готовой выгрузки без COM, Windows и comtypes.**
+Долгая часть - снятие выгрузки - отделена от разбора, поэтому сохранённый
+`.xprt` разбирается без COM, без Windows и без группы `com` (comtypes не
+нужен) на любой платформе, включая Linux:
 
 ```bash
-# требуется Windows и зарегистрированный COM-сервер
+simintech-generate-catalog --xprt <файл> --out <выход>
+```
+
+Например:
+
+```bash
+simintech-generate-catalog --xprt /tmp/all-blocks.xprt --out /tmp/catalog.json
+```
+
+`--xprt` принимает несколько файлов и сливает их; `--merge <существующий
+каталог>` дополняет готовый каталог. Указывайте отдельный `--out`, чтобы не
+затереть поставляемый каталог (см. предупреждение ниже).
+
+**Снятие новой выгрузки - отдельная задача (Windows и `simintech-api[com]`).**
+Она не является обязательным условием для разбора уже готовой выгрузки.
+Снятие требует Windows, установленной группы `com` (`simintech-api[com]`,
+comtypes) и зарегистрированного COM-сервера. Профиль определяет загруженные
+библиотеки, а действующая лицензия - доступность модулей: нелицензированные
+классы попадают в `failed` и не получают проверенных имён, поэтому неполный
+обход нельзя принимать за полный каталог. Классы берутся из индекса
+библиотек `.csl`, ограниченного профилем, поэтому каталог покрывает всё, что
+профиль грузит:
+
+```bash
+# требуется Windows, simintech-api[com] и зарегистрированный COM-сервер
 mmain.exe /regserver
 simintech-generate-catalog --bin-dir /mnt/c/SimInTech64/bin \
     --profile /mnt/c/SimInTech64/bin/profiles/simintech_rus_64/base.xml \
@@ -49,14 +72,6 @@ simintech-generate-catalog --bin-dir /mnt/c/SimInTech64/bin \
 разбирает секцию **`<custom_props>`** каждого объекта.
 `--merge <существующий каталог>` дополняет готовый каталог: обходятся только
 те классы, которых в нём ещё нет.
-
-**Разбор готовой выгрузки (где угодно, включая Linux).** Долгая часть — снятие
-выгрузки — отделена от разбора, поэтому сохранённый `.xprt` разбирается без
-COM:
-
-```bash
-simintech-generate-catalog --xprt /tmp/all-blocks.xprt --out catalog.json
-```
 
 **Измерение покрытия.** Показывает, для какой доли классов профиля имена
 параметров действительно проверены:
